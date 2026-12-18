@@ -68,7 +68,7 @@ export class NewsClient {
     return this.context.http.request<NewsFeedResponse>({
       access: 'required',
       method: 'GET',
-      path: '/_api/customer-news-feed-v2/news',
+      path: '/_api/customer-news-feed/news',
       query: { count: options.count ?? 10, maxDays: options.maxDays ?? 30 },
       signal,
     });

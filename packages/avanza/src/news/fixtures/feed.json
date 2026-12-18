@@ -1,7 +1,7 @@
 {
   "request": {
     "method": "GET",
-    "path": "/_api/customer-news-feed-v2/news?count=2&maxDays=30"
+    "path": "/_api/customer-news-feed/news?count=2&maxDays=30"
   },
   "response": {
     "body": {
