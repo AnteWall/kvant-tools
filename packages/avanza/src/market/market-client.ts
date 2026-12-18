@@ -111,7 +111,12 @@ export class MarketClient {
     return this.get(`/stock-guide${pathId(orderbookId)}/details`, signal);
   }
 
-  /** Key ratios, financials, and dividends by year and quarter. */
+  /**
+   * Key ratios, financials, and dividends by year and quarter.
+   *
+   * @deprecated Avanza removed this endpoint. Use {@link stockEstimates}, which has the same
+   * series and requires a session.
+   */
   public stockAnalysis(orderbookId: string, signal?: AbortSignal): Promise<StockAnalysis> {
     return this.get(`/market-guide/stock${pathId(orderbookId)}/analysis`, signal);
   }
