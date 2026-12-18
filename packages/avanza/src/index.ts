@@ -208,6 +208,7 @@ export type {
   ShortSellingPoint,
   ShortSellingResponse,
   StockAnalysis,
+  StockDetails,
   StockEstimates,
   StockInfo,
   StockQuote,

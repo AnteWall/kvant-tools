@@ -432,7 +432,8 @@ export interface StockInfo {
   readonly orderbookId: string;
   readonly name: string;
   readonly isin: string;
-  readonly instrumentId: string;
+  /** No longer returned by Avanza. */
+  readonly instrumentId?: string;
   readonly type: string;
   readonly tradable: string;
   readonly sectors: readonly { readonly sectorId: string; readonly sectorName: string }[];
@@ -478,6 +479,21 @@ export interface StockInfo {
     readonly previousReport?: CompanyReport;
   };
   readonly quote: StockQuote;
+}
+
+/** `/stock-guide/{id}`: identity and listing only; the rest is in the sibling endpoints. */
+export type StockTopView = Pick<
+  StockInfo,
+  'orderbookId' | 'name' | 'isin' | 'tradable' | 'listing'
+> & {
+  readonly instrumentType: string;
+};
+
+/** `/stock-guide/{id}/details`. Only the fields the SDK reads are typed. */
+export interface StockDetails {
+  readonly sectors?: StockInfo['sectors'];
+  readonly keyIndicators: StockInfo['keyIndicators'];
+  readonly [field: string]: unknown;
 }
 
 export interface AnalysisPoint {

@@ -35,19 +35,19 @@ describe('MarketClient', () => {
       '/market-guide/instrument/isin/SE0000115446',
       {},
     ],
-    ['quote', (m) => m.quote('5269'), '/market-guide/stock/5269/quote', {}],
-    ['order depth', (m) => m.orderDepth('5269'), '/market-guide/stock/5269/orderdepth', {}],
-    ['trades', (m) => m.trades('5269'), '/market-guide/stock/5269/trades', {}],
+    ['quote', (m) => m.quote('5269'), '/stock-guide/5269/quote', {}],
+    ['order depth', (m) => m.orderDepth('5269'), '/stock-guide/5269/orderdepth', {}],
+    ['trades', (m) => m.trades('5269'), '/stock-guide/5269/trades', {}],
     [
       'broker trades',
       (m) => m.brokerTradeSummaries('5269'),
-      '/market-guide/stock/5269/broker-trade-summaries',
+      '/stock-guide/5269/broker-trade-summaries',
       {},
     ],
     ['short selling', (m) => m.shortSelling('5269'), '/market-guide/short-selling/5269', {}],
     ['forum posts', (m) => m.forumPosts('5269'), '/stock-guide/forum/5269/posts', {}],
     ['forum stats', (m) => m.forumStats('5269'), '/stock-guide/forum/5269/social-stats', {}],
-    ['stock', (m) => m.stock('5269'), '/market-guide/stock/5269', {}],
+    ['stock details', (m) => m.stockDetails('5269'), '/stock-guide/5269/details', {}],
     ['stock analysis', (m) => m.stockAnalysis('5269'), '/market-guide/stock/5269/analysis', {}],
     [
       'sector analysis',
@@ -55,7 +55,7 @@ describe('MarketClient', () => {
       '/market-stock-analysis/analysis/5269/sector',
       {},
     ],
-    ['marketplace', (m) => m.marketplace('5269'), '/market-guide/stock/5269/marketplace', {}],
+    ['marketplace', (m) => m.marketplace('5269'), '/stock-guide/5269/marketplace', {}],
     ['owners', (m) => m.numberOfOwners('5269'), '/market-guide/number-of-owners/5269', {}],
     [
       'instrument',
@@ -259,8 +259,48 @@ it.each<[string, (client: AvanzaClient) => Promise<unknown>]>([
   ['price-targets', (c) => c.market.priceTargets('5269')],
   ['sector-analysis', (c) => c.market.sectorAnalysis('5269')],
   ['forum-stats', (c) => c.market.forumStats('5269')],
-  ['stock', (c) => c.market.stock('5269')],
   ['certificate', (c) => c.market.instrument('certificate', '563966')],
 ])('replays a recorded %s response', (name, call) =>
   expectFixtureReplay(`market/fixtures/${name}.json`, call),
 );
+
+it('assembles a stock from the stock-guide endpoints', async () => {
+  const top = {
+    orderbookId: '5269',
+    name: 'Volvo B',
+    isin: 'SE0000115446',
+    tradable: 'BUYABLE_AND_SELLABLE',
+    instrumentType: 'STOCK',
+    listing: { shortName: 'VOLV B', currency: 'SEK' },
+  };
+  const responses: Record<string, unknown> = {
+    '/_api/stock-guide/5269': top,
+    '/_api/stock-guide/5269/details': {
+      sectors: [{ sectorId: '24', sectorName: 'Industri' }],
+      keyIndicators: { numberOfOwners: 1, reportDate: '2026-10-16' },
+      company: { ceo: 'Synthetic' },
+    },
+    '/_api/stock-guide/5269/quote': { last: 300 },
+    '/_api/stock-guide/5269/historical-closing-prices': { oneWeek: 290 },
+    '/_api/stock-guide/5269/marketplace': { marketOpen: true },
+  };
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockImplementation(async (url) => jsonResponse(responses[new URL(url.toString()).pathname]));
+  const client = new AvanzaClient({ baseUrl: 'https://example.test', fetch });
+
+  const { instrumentType, ...identity } = top;
+  await expect(client.market.stock('5269')).resolves.toEqual({
+    ...identity,
+    type: instrumentType,
+    sectors: [{ sectorId: '24', sectorName: 'Industri' }],
+    keyIndicators: { numberOfOwners: 1, reportDate: '2026-10-16' },
+    quote: { last: 300 },
+    historicalClosingPrices: { oneWeek: 290 },
+    marketPlace: { marketOpen: true },
+  });
+  expect(new Set(fetch.mock.calls.map(([url]) => new URL(url.toString()).pathname))).toEqual(
+    new Set(Object.keys(responses)),
+  );
+  expect(() => client.market.stock('')).toThrow(TypeError);
+});
