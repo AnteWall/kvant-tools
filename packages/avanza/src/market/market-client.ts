@@ -27,6 +27,7 @@ import type {
   ListedInstrumentDetails,
   ListedInstrumentType,
   MarketDataResponse,
+  HistoricalClosingPrices,
   MarketMakerChartResponse,
   MarketplaceStatus,
   MarketOverview,
@@ -45,9 +46,11 @@ import type {
   SectorAnalysis,
   ShortSellingResponse,
   StockAnalysis,
+  StockDetails,
   StockEstimates,
   StockInfo,
   StockQuote,
+  StockTopView,
 } from './market-types.js';
 
 type Query = NonNullable<HttpRequest['query']>;
@@ -78,17 +81,48 @@ export class MarketClient {
     return this.get(`/market-guide/instrument/isin${pathId(isin)}`, signal);
   }
 
+  /**
+   * Avanza serves a stock as several `stock-guide` responses; this fetches them together and
+   * returns them as one object.
+   */
   public stock(orderbookId: string, signal?: AbortSignal): Promise<StockInfo> {
-    return this.get(`/market-guide/stock${pathId(orderbookId)}`, signal);
+    const base = `/stock-guide${pathId(orderbookId)}`;
+    return Promise.all([
+      this.get<StockTopView>(base, signal),
+      this.get<StockDetails>(`${base}/details`, signal),
+      this.get<StockQuote>(`${base}/quote`, signal),
+      this.get<HistoricalClosingPrices>(`${base}/historical-closing-prices`, signal),
+      this.get<MarketplaceStatus>(`${base}/marketplace`, signal),
+    ]).then(
+      ([{ instrumentType, ...top }, details, quote, historicalClosingPrices, marketPlace]) => ({
+        ...top,
+        type: instrumentType,
+        sectors: details.sectors ?? [],
+        marketPlace,
+        historicalClosingPrices,
+        keyIndicators: details.keyIndicators,
+        quote,
+      }),
+    );
   }
 
-  /** Key ratios, financials, and dividends by year and quarter. */
+  /** Company profile, owners, dividends, report summaries, sectors, and key ratios of a stock. */
+  public stockDetails(orderbookId: string, signal?: AbortSignal): Promise<StockDetails> {
+    return this.get(`/stock-guide${pathId(orderbookId)}/details`, signal);
+  }
+
+  /**
+   * Key ratios, financials, and dividends by year and quarter.
+   *
+   * @deprecated Avanza removed this endpoint. Use {@link stockEstimates}, which has the same
+   * series and requires a session.
+   */
   public stockAnalysis(orderbookId: string, signal?: AbortSignal): Promise<StockAnalysis> {
     return this.get(`/market-guide/stock${pathId(orderbookId)}/analysis`, signal);
   }
 
   public marketplace(orderbookId: string, signal?: AbortSignal): Promise<MarketplaceStatus> {
-    return this.get(`/market-guide/stock${pathId(orderbookId)}/marketplace`, signal);
+    return this.get(`/stock-guide${pathId(orderbookId)}/marketplace`, signal);
   }
 
   /** History of how many Avanza customers own the instrument. */
@@ -126,22 +160,22 @@ export class MarketClient {
   }
 
   public quote(orderbookId: string, signal?: AbortSignal): Promise<StockQuote> {
-    return this.get(`/market-guide/stock${pathId(orderbookId)}/quote`, signal);
+    return this.get(`/stock-guide${pathId(orderbookId)}/quote`, signal);
   }
 
   public orderDepth(orderbookId: string, signal?: AbortSignal): Promise<OrderDepth> {
-    return this.get(`/market-guide/stock${pathId(orderbookId)}/orderdepth`, signal);
+    return this.get(`/stock-guide${pathId(orderbookId)}/orderdepth`, signal);
   }
 
   public trades(orderbookId: string, signal?: AbortSignal): Promise<readonly MarketTrade[]> {
-    return this.get(`/market-guide/stock${pathId(orderbookId)}/trades`, signal);
+    return this.get(`/stock-guide${pathId(orderbookId)}/trades`, signal);
   }
 
   public brokerTradeSummaries(
     orderbookId: string,
     signal?: AbortSignal,
   ): Promise<readonly BrokerTradeSummary[]> {
-    return this.get(`/market-guide/stock${pathId(orderbookId)}/broker-trade-summaries`, signal);
+    return this.get(`/stock-guide${pathId(orderbookId)}/broker-trade-summaries`, signal);
   }
 
   public shortSelling(orderbookId: string, signal?: AbortSignal): Promise<ShortSellingResponse> {
